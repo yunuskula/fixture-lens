@@ -1,0 +1,12 @@
+[fixture_lens]
+db = "../.fixture-lens/history.sqlite3"
+scope = "linux-python312"
+busy_ms = 5000
+max_bytes = 268435456
+max_cases = 2000000
+max_depth = 64
+max_files = 128
+min_runs = 2
+last = 50
+timing_threshold = 0.25
+min_timing_samples = 2

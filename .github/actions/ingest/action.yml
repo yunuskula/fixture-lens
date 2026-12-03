@@ -1,0 +1,30 @@
+name: Ingest JUnit reports with Fixture Lens
+description: Store a directory of JUnit XML shards as one run in SQLite
+inputs:
+  report-directory:
+    description: Directory containing XML shards for one execution
+    required: true
+  database:
+    description: SQLite history path
+    default: .fixture-lens/history.sqlite3
+  scope:
+    description: Stable job and environment name
+    required: true
+  run-id:
+    description: Unique invocation identifier, including rerun attempt when applicable
+    required: true
+  revision:
+    description: Commit SHA or immutable version label
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LENS_ACTION_PATH: ${{ github.action_path }}
+        LENS_REPORTS: ${{ inputs.report-directory }}
+        LENS_DB: ${{ inputs.database }}
+        LENS_SCOPE: ${{ inputs.scope }}
+        LENS_RUN_ID: ${{ inputs.run-id }}
+        LENS_REVISION: ${{ inputs.revision }}
+      run: bash "$LENS_ACTION_PATH/ingest.sh"

@@ -3,6 +3,8 @@ __pycache__/
 *.egg-info/
 *.pyc
 .coverage
+.coverage.*
+coverage.xml
 .ruff_cache/
 build/
 dist/

@@ -39,6 +39,12 @@ class JUnitTests(unittest.TestCase):
             with self.subTest(encoding=encoding):
                 self.assert_code("forbidden_doctype", xml.encode(encoding))
 
+    def test_unsupported_encodings_are_input_errors(self):
+        for encoding in ("x-unsupported", "shift_jis", "utf-7"):
+            with self.subTest(encoding=encoding):
+                xml = f'<?xml version="1.0" encoding="{encoding}"?><testsuite/>'.encode()
+                self.assert_code("unsupported_encoding", xml)
+
     def test_validation_matrix(self):
         invalid = [
             ("invalid_root", b"<other/>"),

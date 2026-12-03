@@ -1,0 +1,148 @@
+name: CI and release
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --no-build-isolation --no-deps -e .
+      - run: ruff check . && ruff format --check .
+      - run: coverage run -m unittest discover -s tests -v
+      - run: coverage combine --quiet && coverage report --fail-under=80 && coverage xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python }}
+          path: coverage.xml
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage independent synthetic executions
+        run: |
+          mkdir -p .fixture-lens/base-a .fixture-lens/base-b .fixture-lens/head-a .fixture-lens/head-b
+          cp tests/fixtures/stable-a.xml .fixture-lens/base-a/
+          cp tests/fixtures/stable-b.xml .fixture-lens/base-b/
+          cp tests/fixtures/candidate-a.xml .fixture-lens/head-a/
+          cp tests/fixtures/candidate-b.xml .fixture-lens/head-b/
+      - uses: ./.github/actions/ingest
+        with:
+          report-directory: .fixture-lens/base-a
+          scope: synthetic
+          run-id: base-a
+          revision: base
+      - uses: ./.github/actions/ingest
+        with:
+          report-directory: .fixture-lens/base-b
+          scope: synthetic
+          run-id: base-b
+          revision: base
+      - uses: ./.github/actions/ingest
+        with:
+          report-directory: .fixture-lens/head-a
+          scope: synthetic
+          run-id: head-a
+          revision: head
+      - uses: ./.github/actions/ingest
+        with:
+          report-directory: .fixture-lens/head-b
+          scope: synthetic
+          run-id: head-b
+          revision: head
+      - name: Compare and check known results
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m fixture_lens --scope synthetic compare --baseline base --candidate head --output .fixture-lens/ci.json
+          python -m fixture_lens --scope synthetic compare --baseline base --candidate head --format html --output .fixture-lens/ci.html
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path(".fixture-lens/ci.json").read_text())
+          assert report["baseline_runs"] == report["candidate_runs"] == 2
+          assert report["summary"]["stabilized"] == report["summary"]["slowdown"] == 1
+          assert report["summary"]["persistent_failure"] == 1
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixture-lens-demo
+          path: |
+            .fixture-lens/ci.json
+            .fixture-lens/ci.html
+          include-hidden-files: true
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m build --no-isolation
+      - name: Install wheel outside the source tree and run the demo
+        run: |
+          python -m venv "$RUNNER_TEMP/fixture-wheel"
+          "$RUNNER_TEMP/fixture-wheel/bin/python" -m pip install --no-index --no-deps dist/*.whl
+          export PATH="$RUNNER_TEMP/fixture-wheel/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          fixture-lens --version
+          bash "$GITHUB_WORKSPACE/examples/demo.sh" "$RUNNER_TEMP/demo"
+      - name: Record package checksums
+        working-directory: dist
+        run: sha256sum *.whl *.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [verify, integration, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-${{ github.sha }}
+          path: dist
+      - name: Verify tag and publish the tested artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          shopt -s nullglob
+          wheels=(fixture_lens-*-py3-none-any.whl)
+          test "${#wheels[@]}" -eq 1
+          test "v${wheels[0]#fixture_lens-}" = "$GITHUB_REF_NAME-py3-none-any.whl"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes *.whl *.tar.gz SHA256SUMS

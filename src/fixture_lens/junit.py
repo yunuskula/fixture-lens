@@ -160,4 +160,8 @@ class JUnitReader:
             raise LensError(
                 "malformed_xml", f"Malformed XML at line {error.lineno}, column {error.offset}."
             ) from error
+        except (LookupError, ValueError) as error:
+            raise LensError(
+                "unsupported_encoding", "XML declares an unsupported encoding."
+            ) from error
         return digest.hexdigest()
