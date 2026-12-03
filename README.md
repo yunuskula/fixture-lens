@@ -50,8 +50,8 @@ Exit codes are **0** for success, **1** for unexpected failures, **2** for inval
 The composite action ingests one execution directory. It reads only `*.xml` files under that directory, accepts paths with spaces, and uses the runner's existing Python. A same-repository consumer can use the checked-in action. A different repository can refer to this action by an immutable published commit or version after it is available.
 
 ```yaml
-- uses: actions/checkout@v4
-- uses: actions/setup-python@v5
+- uses: actions/checkout@v5
+- uses: actions/setup-python@v6
   with:
     python-version: '3.12'
 # Run the test runner and write JUnit reports into reports/ before this step.

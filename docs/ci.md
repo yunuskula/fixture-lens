@@ -4,10 +4,10 @@
 
 An Actions runner starts with a fresh filesystem. Restore a history artifact by known workflow run ID before ingestion. Keep the job scope consistent across baseline and candidate. Use immutable run and attempt identifiers, and prefer a single downstream writer when test jobs run in parallel. Commit history is never inferred from receipt order. Pass the baseline and candidate revision explicitly.
 
-For a same-repository history restore, use a trusted workflow run ID, grant the job `actions: read`, and specify the repository token and artifact name on `actions/download-artifact@v4`. The example assumes the artifact contains a file named `history.sqlite3`.
+For a same-repository history restore, use a trusted workflow run ID, grant the job `actions: read`, and specify the repository token and artifact name on `actions/download-artifact@v7`. The example assumes the artifact contains a file named `history.sqlite3`.
 
 ```yaml
-- uses: actions/download-artifact@v4
+- uses: actions/download-artifact@v7
   with:
     name: linux-py312-history
     run-id: ${{ inputs.baseline_run_id }}
@@ -15,7 +15,7 @@ For a same-repository history restore, use a trusted workflow run ID, grant the 
     path: .fixture-lens
 # Ingest the candidate after running its tests. Run compare with the expected
 # baseline revision from the same scope. Upload after Fixture Lens exits.
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: ${{ !cancelled() }}
   with:
     name: linux-py312-history
