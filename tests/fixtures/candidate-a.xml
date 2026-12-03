@@ -1,0 +1,7 @@
+<testsuite name="Inventory">
+  <testcase classname="Stock" name="retryable" time="0.010"><flakyFailure/></testcase>
+  <testcase classname="Stock" name="broken"><failure/></testcase>
+  <testcase classname="Stock" name="disabled"><skipped/></testcase>
+  <testcase classname="Stock" name="pricing" time="0.18"/>
+  <testcase classname="Stock" name="new_path" time="0.01"/>
+</testsuite>

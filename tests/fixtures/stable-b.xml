@@ -1,0 +1,7 @@
+<testsuite name="Inventory">
+  <testcase classname="Stock" name="retryable" time="0.014"><error>synthetic timeout</error></testcase>
+  <testcase classname="Stock" name="broken"><failure/></testcase>
+  <testcase classname="Stock" name="disabled"><skipped/></testcase>
+  <testcase classname="Stock" name="pricing" time="0.12"/>
+  <testcase classname="Stock" name="legacy" time="0.01"/>
+</testsuite>
