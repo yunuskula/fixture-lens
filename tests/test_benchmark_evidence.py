@@ -11,9 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BenchmarkEvidenceTests(unittest.TestCase):
     def test_readme_matches_paired_parser_measurements(self):
-        report = json.loads(
-            (ROOT / "benchmarks/results.json").read_text(encoding="utf-8")
-        )
+        report = json.loads((ROOT / "benchmarks/results.json").read_text(encoding="utf-8"))
         workload = max(report["workloads"], key=lambda item: item["cases_per_report"])
         samples = workload["samples"]
         peaks = {"stream": [], "tree": []}
