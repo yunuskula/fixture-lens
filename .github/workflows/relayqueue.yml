@@ -1,0 +1,43 @@
+name: Queue verification
+on:
+  push:
+    paths: ['projects/relayqueue/**', '.github/workflows/relayqueue.yml']
+  pull_request:
+    paths: ['projects/relayqueue/**', '.github/workflows/relayqueue.yml']
+defaults:
+  run:
+    working-directory: projects/relayqueue
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: projects/relayqueue/go.mod
+          cache-dependency-path: projects/relayqueue/go.sum
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/verify.py --output ci-evidence.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: queue-evidence-${{ matrix.os }}
+          path: projects/relayqueue/ci-evidence.json
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: projects/relayqueue/go.mod
+          cache-dependency-path: projects/relayqueue/go.sum
+      - run: go test -race -count=1 ./...
