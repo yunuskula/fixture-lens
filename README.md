@@ -1,5 +1,7 @@
 # Fixture Lens
 
+[![CI and release](https://github.com/yunuskula/fixture-lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yunuskula/fixture-lens/actions/workflows/ci.yml)
+
 Fixture Lens compares test runs and separates repeatable failures from observed instability. It reads existing JUnit XML reports, stores results in SQLite, and produces versioned JSON and offline HTML reports. It runs from a shell or a CI job and has no third-party runtime dependencies.
 
 ## Quick start
@@ -69,6 +71,13 @@ For history across workflows, download the SQLite file from a trusted prior work
 
 ## Evidence and development
 
+| What to verify | Evidence |
+| --- | --- |
+| Replayed run IDs, transactional ingestion, and incompatible schema rejection | [SQLite storage](src/fixture_lens/store.py) · [Store tests](tests/test_store.py) · [CLI tests](tests/test_cli.py) |
+| Flake classification and duration regressions under fixed fixtures | [Analysis](src/fixture_lens/analysis.py) · [Classification tests](tests/test_analysis.py) · [End-to-end CI](.github/workflows/ci.yml) |
+| XML streaming and bounded parser input | [Parser](src/fixture_lens/junit.py) · [Parser tests](tests/test_junit.py) · [Raw RSS and timing samples](benchmarks/results.json) |
+| Versioned JSON and offline HTML reports | [Renderer](src/fixture_lens/report.py) · [Report tests](tests/test_report.py) |
+
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pip install --no-build-isolation --no-deps -e .
@@ -84,6 +93,6 @@ python -m build --no-isolation
 - [Report contract](docs/report-contract.md) describes statistical interpretation, revision comparisons, exit codes and the versioned output format.
 - [Benchmark](docs/benchmark.md) gives the workload, experimental method and limitations. At 250,000 cases, median peak parser RSS was **15.8 MiB** with streaming and **178.5 MiB** with the full-tree baseline. [Raw benchmark data](benchmarks/results.json).
 - [CI and release](docs/ci.md) explains artifact handoffs, the package smoke test and tag-based delivery.
-- [Development provenance](docs/development.md) records reference influences and AI assistance.
+- [Development provenance](docs/development.md) records AI assistance and how the evidence was collected.
 
 Fixture Lens is released under the [MIT License](LICENSE).

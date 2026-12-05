@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 from fixture_lens.errors import LensError
@@ -49,14 +50,14 @@ class StoreTests(unittest.TestCase):
             )
 
     def test_foreign_and_future_schemas_are_rejected_without_mutation(self):
-        with sqlite3.connect(self.db) as other:
+        with closing(sqlite3.connect(self.db)) as other, other:
             other.execute("CREATE TABLE own_data (value TEXT)")
             other.execute("INSERT INTO own_data VALUES ('kept')")
         with self.assertRaises(LensError) as caught:
             with connection(self.db, write=True, busy_ms=0):
                 self.fail("Foreign database should be rejected")
         self.assertEqual(caught.exception.code, "database_schema")
-        with sqlite3.connect(self.db) as other:
+        with closing(sqlite3.connect(self.db)) as other, other:
             self.assertEqual(other.execute("SELECT value FROM own_data").fetchone(), ("kept",))
             other.execute("PRAGMA application_id = 1179403598")
             other.execute("PRAGMA user_version = 99")
