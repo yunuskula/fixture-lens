@@ -8,7 +8,7 @@ The benchmark generates deterministic synthetic JUnit XML on disk with seed `202
 | Stream | Parse with the production Expat reader and normalize cases with the same identity, duration and outcome checksum. |
 | Pipeline | Ingest the baseline and candidate into a fresh SQLite file and write the full JSON comparison. |
 
-Both parser modes produce identical input SHA-256 digests, normalized record digests and outcome counts. The pipeline checks the expected identity count and the presence of both regressions and recoveries. The recorded run has 30 samples and zero failed samples.
+Both parser modes produce identical input SHA-256 digests, normalized record digests and outcome counts. The recorded run has 30 samples and zero failed samples. Its pipeline check required the expected row count and at least one regression and recovery. The current harness derives exact transition counts from the generated changes before timing and compares the full summary for every pipeline sample. A workload may legitimately contain zero recoveries.
 
 ## Results
 

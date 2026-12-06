@@ -6,7 +6,6 @@ import json
 import os
 import platform
 import random
-import resource
 import sqlite3
 import statistics
 import subprocess
@@ -29,6 +28,7 @@ OUTCOME_TAGS = ("", "<failure/>", "<error/>", "<skipped/>")
 def generate(path, size, seed, shifted=False):
     rng = random.Random(seed)
     counts = Counter()
+    transitions = Counter(rows=size, slowdown=0)
     with path.open("w", encoding="utf-8", newline="\n") as stream:
         stream.write("<testsuites>\n")
         for offset in range(0, size, 1000):
@@ -36,7 +36,12 @@ def generate(path, size, seed, shifted=False):
             for index in range(offset, min(offset + 1000, size)):
                 selected = rng.choices(range(4), weights=(94, 3, 1, 2))[0]
                 if shifted and index % 59 == 0 and selected in (0, 1):
+                    transitions["regression" if selected == 0 else "recovered"] += 1
                     selected = 1 - selected
+                elif selected in (1, 2):
+                    transitions["persistent_failure"] += 1
+                else:
+                    transitions["unchanged"] += 1
                 seconds = rng.randrange(1, 2000) + (100 if shifted else 0)
                 counts[RANKS[selected]] += 1
                 stream.write(
@@ -45,7 +50,7 @@ def generate(path, size, seed, shifted=False):
                 )
             stream.write("</testsuite>\n")
         stream.write("</testsuites>\n")
-    return dict(counts)
+    return dict(counts), dict(transitions)
 
 
 def parse_tree(path, collect):
@@ -125,6 +130,8 @@ def pipeline(base, head):
 
 
 def sample(mode, base, head):
+    import resource
+
     started = time.perf_counter()
     cpu_started = time.process_time()
     details = pipeline(base, head) if mode == "pipeline" else parse_workload(mode, base)
@@ -157,15 +164,10 @@ def environment():
     }
 
 
-def verify(sample_result, mode, expected, size, oracle):
+def verify(sample_result, mode, expected, expected_summary, oracle):
     if mode == "pipeline":
-        summary = sample_result["summary"]
-        if (
-            summary.get("rows") != size
-            or not summary.get("regression")
-            or not summary.get("recovered")
-        ):
-            raise ValueError("Unexpected pipeline comparison results")
+        if sample_result["summary"] != expected_summary:
+            raise ValueError(f"Expected {expected_summary}, observed {sample_result['summary']}")
     elif (
         sample_result["counts"] != expected
         or (sample_result["case_digest"], sample_result["input_sha256"]) != oracle
@@ -184,13 +186,14 @@ def run(args):
     with tempfile.TemporaryDirectory() as temp:
         base, head = (Path(temp) / (name + ".xml") for name in ("base", "head"))
         for size in args.sizes:
-            expected = generate(base, size, args.seed)
-            generate(head, size, args.seed, shifted=True)
+            expected, _ = generate(base, size, args.seed)
+            _, expected_summary = generate(head, size, args.seed, shifted=True)
             oracle = None
             workload = {
                 "cases_per_report": size,
                 "input_bytes": [base.stat().st_size, head.stat().st_size],
                 "expected_baseline_outcomes": expected,
+                "expected_pipeline_summary": expected_summary,
                 "samples": [],
                 "errors": [],
             }
@@ -214,7 +217,7 @@ def run(args):
                         item = json.loads(proc.stdout)
                         if oracle is None and mode != "pipeline":
                             oracle = (item["case_digest"], item["input_sha256"])
-                        verify(item, mode, expected, size, oracle)
+                        verify(item, mode, expected, expected_summary, oracle)
                         workload["samples"].append({"repeat": repeat + 1, **item})
                     except (ValueError, KeyError) as error:
                         workload["errors"].append(

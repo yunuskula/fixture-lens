@@ -4,4 +4,6 @@ The project was designed and implemented with AI assistance from OpenAI Codex. C
 
 ## Evidence
 
+OpenAI Codex added the exact transition-count benchmark check and a regression test that transfers a result between categories while preserving the row count. The original timing samples remain the evidence for the published performance table.
+
 Deterministic fixtures exercise the parser, storage and analysis layers. CI preserves the generated reports alongside the test results. The recorded benchmark checks output equivalence before comparing parser memory use. [CI workflow](../.github/workflows/ci.yml) · [Benchmark method](benchmark.md)
